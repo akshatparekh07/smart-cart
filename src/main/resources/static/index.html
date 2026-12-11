@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartCart — Smarter Grocery Shopping, Compared</title>
+<meta name="description" content="Compare real grocery prices across stores and find the best deal, automatically adjusted for pack size.">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div id="toastHost" class="toast-host" aria-live="polite"></div>
+<div id="offlineBanner" class="offline-banner" hidden>⚡ You're offline — reconnect to keep comparing prices.</div>
+
+<!-- Share Deals via Email/Phone (bonus feature) - one shared modal, reused
+     by every offer card across every panel (Compare, Browse, Savings). -->
+<div id="shareModal" class="modal-overlay" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <button type="button" class="modal-close" id="shareModalClose" aria-label="Close">✕</button>
+    <h3 id="shareModalTitle">📤 Share this deal</h3>
+    <p class="modal-deal-summary" id="shareModalSummary"></p>
+
+    <label class="modal-field">
+      <span>Friend's email</span>
+      <input type="email" id="shareEmailInput" placeholder="name@example.com" autocomplete="off" />
+      <span class="modal-field-error" id="shareEmailError" hidden></span>
+    </label>
+
+    <label class="modal-field">
+      <span>Friend's phone number</span>
+      <input type="tel" id="sharePhoneInput" placeholder="(123) 456-7890" autocomplete="off" />
+      <span class="modal-field-error" id="sharePhoneError" hidden></span>
+    </label>
+
+    <p class="modal-hint">Fill in either (or both) - at least one is required.</p>
+    <span class="modal-field-error" id="shareGeneralError" hidden></span>
+
+    <div class="modal-actions">
+      <button type="button" class="modal-cancel-btn" id="shareModalCancel">Cancel</button>
+      <button type="button" class="modal-send-btn" id="shareModalSend">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="app-shell">
+
+  <header class="topnav">
+    <div class="topnav-inner">
+      <button class="brand" data-tab="compare" title="Go to Compare Prices">
+        <span class="brand-mark">🛒</span>
+        <span class="brand-title">SmartCart</span>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav">
+        <button class="nav-link active" data-tab="compare"><span class="nav-icon">💸</span>Compare Prices</button>
+        <button class="nav-link" data-tab="searchfreq"><span class="nav-icon">🔥</span>Trending</button>
+        <button class="nav-link" data-tab="savings"><span class="nav-icon">💰</span>Savings</button>
+        <button class="nav-link" data-tab="basket"><span class="nav-icon">🧺</span>Basket Planner</button>
+        <button class="nav-link" data-tab="watchlist"><span class="nav-icon">⭐</span>Watchlist</button>
+      </nav>
+
+      <div class="topnav-right">
+        <div id="healthStrip" class="health-pill">Connecting…</div>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">☰</button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobileNav">
+      <button class="mobile-link active" data-tab="compare">💸 Compare Prices</button>
+      <button class="mobile-link" data-tab="searchfreq">🔥 Trending</button>
+      <button class="mobile-link" data-tab="savings">💰 Savings</button>
+      <button class="mobile-link" data-tab="basket">🧺 Basket Planner</button>
+      <button class="mobile-link" data-tab="watchlist">⭐ Watchlist</button>
+    </nav>
+  </header>
+
+  <main>
+
+    <section class="panel active" id="panel-compare">
+      <div class="hero">
+        <div class="hero-blobs" aria-hidden="true">
+          <span class="blob blob-a"></span>
+          <span class="blob blob-b"></span>
+          <span class="blob blob-c"></span>
+          <span class="float-emoji e1">🥦</span>
+          <span class="float-emoji e2">🍎</span>
+          <span class="float-emoji e3">🥛</span>
+          <span class="float-emoji e4">🍞</span>
+          <span class="float-emoji e5">🍗</span>
+        </div>
+        <div class="hero-content">
+          <span class="eyebrow">Real prices · Real stores · Updated live</span>
+          <h1>Find the best grocery deal<br>in seconds.</h1>
+          <p class="hero-sub">Search any item and we'll line up every price we've found, fairly compared by unit size — so a tiny jar never looks "cheaper" than the family-size one.</p>
+
+          <div class="search-bar-wrap">
+            <form id="compareForm" class="search-bar" novalidate>
+              <span class="search-icon">🔍</span>
+              <input type="text" name="query" id="compareQuery" placeholder="Search for chicken, milk, coffee… (or just browse below)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="compareSuggestions" aria-autocomplete="list">
+              <input type="number" name="limit" value="12" min="1" max="100" class="search-limit" title="Max results" aria-label="Max results">
+              <input type="hidden" name="city" id="compareCity">
+              <button type="submit"><span class="btn-label">Find Deals</span></button>
+            </form>
+            <ul class="search-suggestions" id="compareSuggestions" role="listbox" hidden></ul>
+          </div>
+          <p class="field-error" id="compareFieldError" hidden></p>
+
+          <div class="location-bar" id="locationBar">
+            <span class="location-icon">📍</span>
+            <input type="text" id="locationInput" placeholder="Your city (e.g. Toronto) — narrows results to near you" autocomplete="off">
+            <button type="button" id="useMyLocationBtn" class="location-btn">Use my location</button>
+            <button type="button" id="clearLocationBtn" class="location-clear" hidden title="Clear location filter">✕</button>
+            <span class="location-status" id="locationStatus"></span>
+          </div>
+
+          <div class="chip-row" id="suggestionChips"></div>
+
+          <div class="stat-row" id="statRow">
+            <div class="stat-tile">
+              <span class="stat-value" id="statOffers" data-target="0">0</span>
+              <span class="stat-label">products tracked</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">⚡</span>
+              <span class="stat-label">instant unit-price comparison</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value" id="statStatus">●</span>
+              <span class="stat-label" id="statStatusLabel">checking connection…</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result" id="compareResult" hidden></div>
+
+      <div id="browseSection" class="browse-section">
+        <div id="browseResult">
+          <div class="browse-skeleton">
+            <div class="skeleton-line" style="width:40%"></div>
+            <div class="browse-grid">
+              <div class="skeleton-card"></div><div class="skeleton-card"></div>
+              <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-searchfreq">
+      <div class="page-head">
+        <h2><span class="page-icon">🔥</span>Trending</h2>
+        <p class="hint">What shoppers are searching for right now — and, if you paste in some text, exactly where that word shows up.</p>
+      </div>
+
+      <div class="browse-heading"><h2>📰 Real deals trending right now</h2>
+      </div>
+      <div id="externalTrendingResult"></div>
+
+      <div class="card">
+        <form id="searchfreqForm" class="form-grid" novalidate>
+          <label>Word searched <input type="text" name="word" placeholder="e.g. chicken" required></label>
+          <label>Reference text (optional) <textarea name="referenceText" rows="2" placeholder="Paste text to locate exactly where this word appears"></textarea></label>
+          <div class="form-row">
+            <button type="submit"><span class="btn-label">Record Search</span></button>
+            <button type="button" class="secondary" id="refreshTopSearches">🔥 Show What's Trending</button>
+          </div>
+        </form>
+      </div>
+      <div class="result" id="searchfreqResult"></div>
+    </section>
+
+    <section class="panel" id="panel-savings">
+      <div class="page-head">
+        <h2><span class="page-icon">💰</span>Savings Dashboard</h2>
+        <p class="hint">Real numbers computed from the same price comparison engine, across a fixed set of common grocery items — not search popularity, actual price spreads found right now.</p>
+      </div>
+      <div id="savingsResult">
+        <div class="browse-skeleton">
+          <div class="skeleton-line" style="width:40%"></div>
+          <div class="browse-grid">
+            <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            <div class="skeleton-card"></div><div class="skeleton-card"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-basket">
+      <div class="page-head">
+        <h2><span class="page-icon">🧺</span>Weekly Basket Planner</h2>
+        <p class="hint">Type your shopping list (one item per line). We'll find the cheapest single store for the whole list, and compare it against splitting your trip across stores — real listed prices, both ways.</p>
+      </div>
+      <div class="card">
+        <form id="basketForm" class="form-grid" novalidate>
+          <label>Shopping list <textarea name="items" rows="6" placeholder="milk&#10;bread&#10;eggs&#10;bananas&#10;chicken breast" required></textarea></label>
+          <label>City (optional) <input type="text" name="city" placeholder="e.g. Toronto"></label>
+          <button type="submit"><span class="btn-label">Plan My Basket</span></button>
+        </form>
+      </div>
+      <div class="result" id="basketResult"></div>
+    </section>
+
+    <section class="panel" id="panel-watchlist">
+      <div class="page-head">
+        <h2><span class="page-icon">⭐</span>Price-Drop Watchlist</h2>
+        <p class="hint">Follow an item from any search result (click ⭐ Follow on its card) and come back here any time to see whether it's gotten cheaper since. Stored only in this browser.</p>
+      </div>
+      <div class="result" id="watchlistResult"></div>
+    </section>
+
+    <section class="panel" id="panel-wordcompletion">
+      <div class="page-head">
+        <h2><span class="page-icon">⌨️</span>Word Completion</h2>
+        <p class="hint">Type the start of a product word and see how it could finish — backed by the same vocabulary Trie used for spell-check suggestions.</p>
+      </div>
+      <div class="card">
+        <form id="wordCompletionForm" class="form-grid" novalidate>
+          <label>Prefix <input type="text" name="prefix" placeholder="e.g. chi" required></label>
+          <button type="submit"><span class="btn-label">Complete It</span></button>
+        </form>
+      </div>
+      <div class="result" id="wordCompletionResult"></div>
+    </section>
+
+    <section class="panel" id="panel-frequencycount">
+      <div class="page-head">
+        <h2><span class="page-icon">📊</span>Frequency Count</h2>
+        <p class="hint">Counts how many times a word actually occurs in text — using the Boyer-Moore string-search algorithm. Paste in your own text to count against it, or leave it blank to count across every loaded product record.</p>
+      </div>
+      <div class="card">
+        <form id="frequencyCountForm" class="form-grid" novalidate>
+          <label>Word <input type="text" name="word" placeholder="e.g. milk" required></label>
+          <label>Reference text (optional) <textarea name="referenceText" rows="2" placeholder="Paste text to count occurrences in just this text"></textarea></label>
+          <button type="submit"><span class="btn-label">Count Occurrences</span></button>
+        </form>
+      </div>
+      <div class="result" id="frequencyCountResult"></div>
+    </section>
+
+    <section class="panel" id="panel-pageranking">
+      <div class="page-head">
+        <h2><span class="page-icon">🏆</span>Page Ranking</h2>
+        <p class="hint">Ranks loaded product records for a search term using a max-heap, weighted by how often the term occurs and how good a live deal currently matches that record.</p>
+      </div>
+      <div class="card">
+        <form id="pageRankingForm" class="form-grid" novalidate>
+          <label>Search term <input type="text" name="term" placeholder="e.g. egg" required></label>
+          <button type="submit"><span class="btn-label">Rank Results</span></button>
+        </form>
+      </div>
+      <div class="result" id="pageRankingResult"></div>
+    </section>
+
+    <section class="panel" id="panel-invertedindex">
+      <div class="page-head">
+        <h2><span class="page-icon">📇</span>Catalog Lookup (Inverted Index)</h2>
+        <p class="hint">Looks up a single term in a HashMap-backed inverted index (term → every document id containing it) and shows the matching product records.</p>
+      </div>
+      <div class="card">
+        <form id="invertedIndexForm" class="form-grid" novalidate>
+          <label>Term <input type="text" name="term" placeholder="e.g. egg" required></label>
+          <button type="submit"><span class="btn-label">Look Up</span></button>
+        </form>
+      </div>
+      <div class="result" id="invertedIndexResult"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>© 2026 SmartCart · Built to help you shop smarter, one comparison at a time.</p>
+  </footer>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

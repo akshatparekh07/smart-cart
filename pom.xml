@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.finalproject</groupId>
+  <artifactId>comp8547-final-project</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+
+  <properties>
+    <maven.compiler.source>11</maven.compiler.source>
+    <maven.compiler.target>11</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <exec.mainClass>com.finalproject.app.Main</exec.mainClass>
+  </properties>
+
+  <!--
+    Intentionally zero third-party dependencies: the entire backend (REST
+    API, web crawler, HTML parser, JSON, every feature) is built on the JDK
+    standard library only (com.sun.net.httpserver, java.net.http,
+    java.util.regex). That means:
+      - `mvn package` builds correctly even with a restricted/offline Maven
+        mirror (only the compiler/jar/shade core plugins are needed),
+      - there is no Selenium/WebDriver/browser binary to install before the
+        live demo - `java -jar` is all that's required.
+  -->
+
+  <build>
+    <finalName>comp8547-final-project</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>11</release>
+        </configuration>
+      </plugin>
+
+      <!-- Build a single runnable jar: `java -jar target/comp8547-final-project.jar` -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>com.finalproject.app.Main</mainClass>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+
+      <!-- `mvn exec:java` to run directly from source during development. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.3.0</version>
+        <configuration>
+          <mainClass>com.finalproject.app.Main</mainClass>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

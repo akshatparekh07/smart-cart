@@ -1,0 +1,10 @@
+out/
+target/
+scraped-data/
+*.class
+sources.txt
+server.log
+*.log
+.idea/
+*.iml
+.vscode/
